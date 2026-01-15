@@ -29,6 +29,6 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     "**/*.mts"
-  ],
+, "app/layout.js", "app/list-book/page.js", "app/admin/layout.js"  ],
   "exclude": ["node_modules"]
 }
