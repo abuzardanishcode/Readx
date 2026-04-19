@@ -13,7 +13,7 @@ export default function ForumPostCard({ post, onUpdate, session }) {
   const [newComment, setNewComment] = useState('');
   const [commenting, setCommenting] = useState(false);
   const [liking, setLiking] = useState(false);
-  
+
   const [localPost, setLocalPost] = useState(post);
 
   const handleLike = async () => {
@@ -34,7 +34,7 @@ export default function ForumPostCard({ post, onUpdate, session }) {
       if (data.success) {
         setLocalPost(prev => ({
           ...prev,
-          likes: data.liked 
+          likes: data.liked
             ? [...prev.likes, session.user.id]
             : prev.likes.filter(id => id !== session.user.id)
         }));
@@ -104,22 +104,22 @@ export default function ForumPostCard({ post, onUpdate, session }) {
 
   const getTimeAgo = (date) => {
     const seconds = Math.floor((new Date() - new Date(date)) / 1000);
-    
+
     let interval = seconds / 31536000;
     if (interval > 1) return Math.floor(interval) + ' years ago';
-    
+
     interval = seconds / 2592000;
     if (interval > 1) return Math.floor(interval) + ' months ago';
-    
+
     interval = seconds / 86400;
     if (interval > 1) return Math.floor(interval) + ' days ago';
-    
+
     interval = seconds / 3600;
     if (interval > 1) return Math.floor(interval) + ' hours ago';
-    
+
     interval = seconds / 60;
     if (interval > 1) return Math.floor(interval) + ' minutes ago';
-    
+
     return Math.floor(seconds) + ' seconds ago';
   };
 
@@ -160,11 +160,10 @@ export default function ForumPostCard({ post, onUpdate, session }) {
         <button
           onClick={handleLike}
           disabled={liking}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors ${
-            isLiked
-              ? 'bg-blue-100 text-blue-600'
-              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-          }`}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors ${isLiked
+            ? 'bg-blue-100 text-blue-600'
+            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+            }`}
         >
           <svg className="w-5 h-5" fill={isLiked ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 10h4.764a2 2 0 011.789 2.894l-3.5 7A2 2 0 0115.263 21h-4.017c-.163 0-.326-.02-.485-.06L7 20m7-10V5a2 2 0 00-2-2h-.095c-.5 0-.905.405-.905.905 0 .714-.211 1.412-.608 2.006L7 11v9m7-10h-2M7 20H5a2 2 0 01-2-2v-6a2 2 0 012-2h2.5" />
@@ -239,25 +238,41 @@ export default function ForumPostCard({ post, onUpdate, session }) {
 
           {/* Comments List */}
           <div className="space-y-4">
-            {localPost.comments.length === 0 ? (
-              <p className="text-gray-500 text-center py-4">No comments yet. Be the first to comment!</p>
+            {!localPost.comments || localPost.comments.length === 0 ? (
+              <p className="text-gray-500 text-center py-4">
+                No comments yet. Be the first to comment!
+              </p>
             ) : (
-              localPost.comments.map((comment) => (
-                <div key={comment._id} className="flex gap-3">
-                  <img
-                    src={comment.user.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(comment.user.name)}&background=random`}
-                    alt={comment.user.name}
-                    className="w-10 h-10 rounded-full border-2 border-gray-200"
-                  />
-                  <div className="flex-1 bg-gray-50 rounded-lg p-3">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="font-bold text-gray-900">{comment.user.name}</span>
-                      <span className="text-xs text-gray-500">{getTimeAgo(comment.createdAt)}</span>
+              localPost.comments.map((comment, index) => {
+                console.log(`💬 Comment ${index}:`, comment);
+
+                const user = comment?.user;
+
+                return (
+                  <div key={comment._id} className="flex gap-3">
+                    <img
+                      src={
+                        user?.image ||
+                        `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || 'User')}&background=random`
+                      }
+                      className="w-10 h-10 rounded-full border-2 border-gray-200"
+                    />
+                    <div className="flex-1 bg-gray-50 rounded-lg p-3">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-bold text-gray-900">
+                          {user?.name || 'Deleted User'}
+                        </span>
+                        <span className="text-xs text-gray-500">
+                          {getTimeAgo(comment.createdAt)}
+                        </span>
+                      </div>
+                      <p className="text-gray-700 whitespace-pre-wrap">
+                        {comment.text}
+                      </p>
                     </div>
-                    <p className="text-gray-700 whitespace-pre-wrap">{comment.text}</p>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>

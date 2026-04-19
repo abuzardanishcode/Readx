@@ -11,6 +11,13 @@ export default function BooksPage() {
   const [statsLoading, setStatsLoading] = useState(true);
   const [filtersLoading, setFiltersLoading] = useState(true);
   
+  // Location states
+  const [userLocation, setUserLocation] = useState(null);
+  const [locationSource, setLocationSource] = useState(null); // 'browser', 'ip', or null
+  const [locationPermission, setLocationPermission] = useState('prompt'); // 'prompt', 'granted', 'denied'
+  const [locationLoading, setLocationLoading] = useState(false);
+  const [sortedByLocation, setSortedByLocation] = useState(false);
+  
   const [stats, setStats] = useState({
     totalBooks: 0,
     activeUsers: 0,
@@ -30,6 +37,144 @@ export default function BooksPage() {
     condition: '',
     searchQuery: ''
   });
+
+  // Request browser geolocation (most accurate)
+  const requestBrowserLocation = () => {
+    if (!navigator.geolocation) {
+      console.warn('⚠️ Geolocation not supported by browser');
+      setLocationPermission('denied');
+      return Promise.reject('not_supported');
+    }
+
+    setLocationLoading(true);
+
+    return new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const { latitude, longitude } = position.coords;
+          const location = { 
+            latitude, 
+            longitude,
+            accuracy: position.coords.accuracy 
+          };
+          
+          setUserLocation(location);
+          setLocationSource('browser');
+          setLocationPermission('granted');
+          
+          // Save to localStorage with timestamp
+          localStorage.setItem('userLocation', JSON.stringify(location));
+          localStorage.setItem('locationSource', 'browser');
+          localStorage.setItem('locationTimestamp', Date.now().toString());
+          
+          setLocationLoading(false);
+          console.log('✅ Browser location obtained:', location);
+          resolve(location);
+        },
+        (error) => {
+          console.error('❌ Browser location error:', error.message);
+          setLocationPermission('denied');
+          setLocationLoading(false);
+          
+          switch (error.code) {
+            case error.PERMISSION_DENIED:
+              console.log('User denied location permission - will use IP fallback');
+              break;
+            case error.POSITION_UNAVAILABLE:
+              console.log('Location unavailable - will use IP fallback');
+              break;
+            case error.TIMEOUT:
+              console.log('Location request timeout - will use IP fallback');
+              break;
+          }
+          
+          reject(error);
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 300000 // 5 minutes cache
+        }
+      );
+    });
+  };
+
+  // Get location from IP (server-side fallback)
+  const getIPBasedLocation = async () => {
+    setLocationLoading(true);
+    
+    try {
+      console.log('📡 Fetching IP-based location...');
+      
+      // Call your API which will determine location server-side
+      const res = await fetch('/api/geolocation/ip');
+      const data = await res.json();
+      
+      if (data.success && data.location) {
+        const location = {
+          latitude: data.location.latitude,
+          longitude: data.location.longitude,
+          city: data.location.city,
+          country: data.location.country
+        };
+        
+        setUserLocation(location);
+        setLocationSource('ip');
+        
+        // Save to localStorage
+        localStorage.setItem('userLocation', JSON.stringify(location));
+        localStorage.setItem('locationSource', 'ip');
+        localStorage.setItem('locationTimestamp', Date.now().toString());
+        
+        console.log('✅ IP-based location obtained:', location);
+        return location;
+      } else {
+        console.warn('⚠️ Could not determine location from IP');
+        return null;
+      }
+    } catch (error) {
+      console.error('❌ IP location error:', error);
+      return null;
+    } finally {
+      setLocationLoading(false);
+    }
+  };
+
+  // Initialize location (browser first, IP fallback)
+  const initializeLocation = async () => {
+    // Check localStorage first
+    const savedLocation = localStorage.getItem('userLocation');
+    const savedSource = localStorage.getItem('locationSource');
+    const locationTimestamp = localStorage.getItem('locationTimestamp');
+    
+    if (savedLocation && locationTimestamp) {
+      const hoursSinceLastUpdate = (Date.now() - parseInt(locationTimestamp)) / (1000 * 60 * 60);
+      
+      // Use saved location if less than 24 hours old
+      if (hoursSinceLastUpdate < 24) {
+        const location = JSON.parse(savedLocation);
+        setUserLocation(location);
+        setLocationSource(savedSource || 'browser');
+        
+        if (savedSource === 'browser') {
+          setLocationPermission('granted');
+        }
+        
+        console.log('✅ Using cached location:', savedSource);
+        return;
+      }
+    }
+    
+    // Try browser geolocation first (most accurate)
+    try {
+      await requestBrowserLocation();
+      console.log('✅ Using browser geolocation');
+    } catch (error) {
+      // Browser location failed or denied - use IP fallback
+      console.log('⚠️ Browser location unavailable, using IP fallback');
+      await getIPBasedLocation();
+    }
+  };
 
   // Fetch filter options
   const fetchFilterOptions = async () => {
@@ -55,8 +200,6 @@ export default function BooksPage() {
       const res = await fetch('/api/stats');
       const data = await res.json();
       
-      console.log('Stats API Response:', data);
-
       if (data.success) {
         setStats({
           totalBooks: data.stats.totalBooks,
@@ -81,12 +224,20 @@ export default function BooksPage() {
       if (filters.listingType) params.append('listingType', filters.listingType);
       if (filters.condition) params.append('condition', filters.condition);
       if (filters.searchQuery) params.append('search', filters.searchQuery);
+      
+      // Add location parameters if available
+      if (userLocation && userLocation.latitude && userLocation.longitude) {
+        params.append('latitude', userLocation.latitude.toString());
+        params.append('longitude', userLocation.longitude.toString());
+        params.append('sortByDistance', 'true');
+      }
 
       const res = await fetch(`/api/books?${params.toString()}`);
       const data = await res.json();
 
       if (data.success) {
         setBooks(data.books);
+        setSortedByLocation(data.sortedByLocation || false);
       }
     } catch (error) {
       console.error('Failed to fetch books:', error);
@@ -95,21 +246,31 @@ export default function BooksPage() {
     }
   };
 
-  // Initial load - fetch filter options, stats, and books
+  // Manual retry for browser location
+  const retryBrowserLocation = async () => {
+    try {
+      await requestBrowserLocation();
+    } catch (error) {
+      console.log('Browser location still denied, using IP fallback');
+      await getIPBasedLocation();
+    }
+  };
+
+  // Initial load
   useEffect(() => {
+    initializeLocation();
     fetchFilterOptions();
     fetchStats();
-    fetchBooks();
   }, []);
 
-  // Refetch books when filters change
+  // Fetch books when filters or location changes
   useEffect(() => {
     const debounce = setTimeout(() => {
       fetchBooks();
-    }, 300); // Debounce search
+    }, 300);
 
     return () => clearTimeout(debounce);
-  }, [filters]);
+  }, [filters, userLocation]);
 
   const handleFilterChange = (key, value) => {
     setFilters(prev => ({ ...prev, [key]: value }));
@@ -133,6 +294,95 @@ export default function BooksPage() {
             Browse Books
           </h1>
           <p className="text-gray-600 text-lg">Discover amazing books from readers near you</p>
+          
+          {/* Location Status Banners */}
+          {locationLoading && (
+            <div className="mt-4 bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-center gap-3">
+              <div className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+              <span className="text-sm text-blue-800">
+                Detecting your location...
+              </span>
+            </div>
+          )}
+          
+          {!locationLoading && locationPermission === 'denied' && !userLocation && (
+            <div className="mt-4 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <svg className="w-5 h-5 text-yellow-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                  <div className="flex-1">
+                    <span className="text-sm text-yellow-800 font-medium">
+                      Location access denied. Enable location to see nearby books first.
+                    </span>
+                    <p className="text-xs text-yellow-700 mt-1">
+                      Showing random books. Books will be sorted by distance if you enable location.
+                    </p>
+                  </div>
+                </div>
+                <Button variant="outline" size="sm" onClick={retryBrowserLocation}>
+                  Enable Location
+                </Button>
+              </div>
+            </div>
+          )}
+          
+          {!locationLoading && locationSource === 'browser' && userLocation && (
+            <div className="mt-4 bg-green-50 border border-green-200 rounded-lg p-4 flex items-center gap-3">
+              <svg className="w-5 h-5 text-green-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div className="flex-1">
+                <span className="text-sm text-green-800 font-medium">
+                  📍 Using your precise location (GPS)
+                </span>
+                <p className="text-xs text-green-700 mt-1">
+                  Showing books nearest to you (accuracy: ~{Math.round(userLocation.accuracy)}m)
+                </p>
+              </div>
+            </div>
+          )}
+          
+          {!locationLoading && locationSource === 'ip' && userLocation && (
+            <div className="mt-4 bg-blue-50 border border-blue-200 rounded-lg p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <svg className="w-5 h-5 text-blue-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                  <div className="flex-1">
+                    <span className="text-sm text-blue-800 font-medium">
+                      📍 Showing books near {userLocation.city}, {userLocation.country} (IP-based)
+                    </span>
+                    <p className="text-xs text-blue-700 mt-1">
+                      Enable precise location for more accurate results
+                    </p>
+                  </div>
+                </div>
+                <Button variant="outline" size="sm" onClick={retryBrowserLocation}>
+                  Use Precise Location
+                </Button>
+              </div>
+            </div>
+          )}
+          
+          {!locationLoading && !userLocation && !locationLoading && (
+            <div className="mt-4 bg-gray-50 border border-gray-200 rounded-lg p-4 flex items-center gap-3">
+              <svg className="w-5 h-5 text-gray-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div className="flex-1">
+                <span className="text-sm text-gray-800">
+                  Showing random books. Enable location to see nearby books.
+                </span>
+              </div>
+              <Button variant="primary" size="sm" onClick={initializeLocation}>
+                Enable Location
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Stats Bar */}
@@ -171,7 +421,7 @@ export default function BooksPage() {
           </div>
         </div>
 
-        {/* Filters */}
+        {/* Filters - Keep your existing filters code */}
         <div className="bg-white rounded-2xl shadow-lg p-6 mb-8">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-2xl font-bold text-gray-900">Filters</h2>
@@ -338,19 +588,8 @@ export default function BooksPage() {
             <div className="flex items-center justify-between mb-4">
               <div className="text-gray-600">
                 Showing <span className="font-semibold text-gray-900">{books.length}</span> book{books.length !== 1 ? 's' : ''}
+                {sortedByLocation && <span className="text-blue-600 ml-1">(sorted by distance)</span>}
               </div>
-              
-              {/* Sort Dropdown - Optional */}
-              <select 
-                className="px-4 py-2 border-2 border-gray-300 text-gray-500 rounded-lg focus:border-blue-500 focus:outline-none"
-                defaultValue="-createdAt"
-              >
-                <option value="-createdAt">Newest First</option>
-                <option value="createdAt">Oldest First</option>
-                <option value="title">Title (A-Z)</option>
-                <option value="-title">Title (Z-A)</option>
-                <option value="-views">Most Viewed</option>
-              </select>
             </div>
             
             <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">

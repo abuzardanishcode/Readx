@@ -1,14 +1,19 @@
+
 {
   "name": "readx-platform",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "node server.js",
     "build": "next build",
     "start": "NODE_ENV=production node server.js",
     "lint": "eslint",
     "seed:books": "node scripts/seed-books.js",
-    "seed:forum": "node scripts/seedForumWithUsers.js"
+    "seed:user": "node scripts/seedUser.js",
+    "seed:forum": "node scripts/seedForumWithUsers.js",
+    "update-coordinates": "node scripts/updateBookCoordinates.js",
+    "create-geo-index": "node scripts/createGeoIndex.js"
   },
   "dependencies": {
     "axios": "^1.13.1",

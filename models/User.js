@@ -20,6 +20,14 @@ const UserSchema = new mongoose.Schema(
         return !this.provider; // Password required only for email/password auth
       }
     },
+    resetPasswordToken: { 
+      type: String,
+      default: undefined
+    },
+    resetPasswordExpires: { 
+      type: Date,
+      default: undefined
+    },
     image: {
       type: String,
       default: null

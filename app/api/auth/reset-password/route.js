@@ -13,11 +13,13 @@ export async function POST(req) {
   try {
     console.log('=== RESET PASSWORD REQUEST ===');
     
-    // Parse body
     let body;
     try {
       body = await req.json();
-      console.log('Request body:', { token: body.token ? 'exists' : 'missing', passwordLength: body.password?.length });
+      console.log('📦 Request body received');
+      console.log('🔑 Token exists:', !!body.token);
+      console.log('🔑 Token value:', body.token);
+      console.log('📏 Token length:', body.token?.length);
     } catch (e) {
       console.error('Failed to parse JSON:', e);
       return new Response(
@@ -26,7 +28,6 @@ export async function POST(req) {
       );
     }
 
-    // Validate input
     const parsed = resetPasswordSchema.safeParse(body);
     if (!parsed.success) {
       console.error('Validation failed:', parsed.error.errors);
@@ -39,13 +40,27 @@ export async function POST(req) {
       );
     }
 
-    // Connect to DB
     await dbConnect();
     console.log('DB connected');
 
     // Hash the token to match DB
     const hashedToken = crypto.createHash('sha256').update(parsed.data.token).digest('hex');
-    console.log('Token hashed for lookup');
+    console.log('🔒 Hashed token for lookup:', hashedToken);
+    console.log('📏 Hashed token length:', hashedToken.length);
+
+    // Debug: Check all users with reset tokens
+    const allUsersWithTokens = await User.find({ 
+      resetPasswordToken: { $exists: true, $ne: null } 
+    }).select('email resetPasswordToken resetPasswordExpires');
+    
+    console.log('\n📊 All users with reset tokens in DB:');
+    allUsersWithTokens.forEach(u => {
+      console.log(`  - ${u.email}`);
+      console.log(`    Token: ${u.resetPasswordToken}`);
+      console.log(`    Expires: ${u.resetPasswordExpires}`);
+      console.log(`    Expired: ${u.resetPasswordExpires < Date.now()}`);
+      console.log(`    Matches: ${u.resetPasswordToken === hashedToken}`);
+    });
 
     // Find user with valid token and not expired
     const user = await User.findOne({
@@ -54,29 +69,32 @@ export async function POST(req) {
     });
 
     if (!user) {
-      console.log('No user found with valid token');
+      console.log('❌ No user found with valid token');
       
       // Check if token exists but expired
       const expiredUser = await User.findOne({ resetPasswordToken: hashedToken });
       if (expiredUser) {
-        console.log('Token exists but expired');
+        console.log('⏰ Token exists but expired for:', expiredUser.email);
+        console.log('   Expired at:', expiredUser.resetPasswordExpires);
+        console.log('   Current time:', new Date());
         return new Response(
           JSON.stringify({ error: 'Reset link has expired. Please request a new one.' }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
         );
       }
 
+      console.log('🔍 Token not found in database at all');
       return new Response(
         JSON.stringify({ error: 'Invalid or expired reset token' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
 
-    console.log('User found:', user.email);
+    console.log('✅ User found:', user.email);
 
     // Hash new password
     const hashedPassword = await bcrypt.hash(parsed.data.password, 10);
-    console.log('Password hashed');
+    console.log('🔐 Password hashed');
 
     // Update password and clear reset token
     user.password = hashedPassword;
@@ -84,7 +102,7 @@ export async function POST(req) {
     user.resetPasswordExpires = undefined;
     await user.save();
 
-    console.log('Password updated successfully for:', user.email);
+    console.log('✅ Password updated successfully for:', user.email);
     console.log('==============================\n');
 
     return new Response(

@@ -63,7 +63,12 @@ export default function UnreadMessagesProvider({ children }) {
 
     try {
       const res = await fetch('/api/conversations/unread');
-      const data = await res.json();
+      //const data = await res.json();
+      if (!res.ok) return;
+
+const data = await res.json().catch(() => null);
+
+if (!data) return;
 
       if (data.success) {
         console.log('📊 Unread count updated:', data.totalUnread);

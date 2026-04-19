@@ -2,7 +2,7 @@
 import mongoose from 'mongoose';
 
 // Update this with your MongoDB URI
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/readx';
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://mohammadabuzar114_db_user:fLx6Yug8YcwhmIm5@cluster0.dh9awsv.mongodb.net/?appName=Cluster0';
 
 // Define User Schema (simple version for seeding)
 const UserSchema = new mongoose.Schema({

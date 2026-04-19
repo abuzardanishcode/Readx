@@ -243,10 +243,10 @@ export default function ForumPage() {
 
       {/* Create Post Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-gray-900 bg-opacity-60 flex items-center justify-center z-50 p-4">
           <Card className="max-w-2xl w-full p-8 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold">Create New Post</h2>
+              <h2 className="text-2xl font-bold text-gray-900">Create New Post</h2>
               <button 
                 onClick={() => setShowCreateModal(false)} 
                 className="text-gray-500 hover:text-gray-700"
@@ -260,68 +260,68 @@ export default function ForumPage() {
 
             <form onSubmit={handleCreatePost} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Post Type *
-                </label>
-                <select
-                  value={postForm.type}
-                  onChange={(e) => setPostForm({ ...postForm, type: e.target.value })}
-                  className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none"
-                  required
-                >
-                  <option value="Discussion">Discussion</option>
-                  <option value="Request">Request</option>
-                  <option value="Offer">Offer</option>
-                </select>
-              </div>
+    <label className="block text-sm font-medium text-gray-900 mb-2">
+      Post Type *
+    </label>
+    <select
+      value={postForm.type}
+      onChange={(e) => setPostForm({ ...postForm, type: e.target.value })}
+      className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none text-gray-900"
+      required
+    >
+      <option value="Discussion">Discussion</option>
+      <option value="Request">Request</option>
+      <option value="Offer">Offer</option>
+    </select>
+  </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Title *
-                </label>
-                <input
-                  type="text"
-                  value={postForm.title}
-                  onChange={(e) => setPostForm({ ...postForm, title: e.target.value })}
-                  className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none"
-                  placeholder="Enter a descriptive title"
-                  maxLength={200}
-                  required
-                />
-              </div>
+  <div>
+    <label className="block text-sm font-medium text-gray-900 mb-2">
+      Title *
+    </label>
+    <input
+      type="text"
+      value={postForm.title}
+      onChange={(e) => setPostForm({ ...postForm, title: e.target.value })}
+      className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none text-gray-900 placeholder-gray-400"
+      placeholder="Enter a descriptive title"
+      maxLength={200}
+      required
+    />
+  </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Description *
-                </label>
-                <textarea
-                  value={postForm.description}
-                  onChange={(e) => setPostForm({ ...postForm, description: e.target.value })}
-                  rows={6}
-                  className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none resize-none"
-                  placeholder="Describe your post in detail..."
-                  maxLength={2000}
-                  required
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  {postForm.description.length}/2000 characters
-                </p>
-              </div>
+  <div>
+    <label className="block text-sm font-medium text-gray-900 mb-2">
+      Description *
+    </label>
+    <textarea
+      value={postForm.description}
+      onChange={(e) => setPostForm({ ...postForm, description: e.target.value })}
+      rows={6}
+      className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none resize-none text-gray-900 placeholder-gray-400"
+      placeholder="Describe your post in detail..."
+      maxLength={2000}
+      required
+    />
+    <p className="text-xs text-gray-500 mt-1">
+      {postForm.description.length}/2000 characters
+    </p>
+  </div>
 
-              {postForm.type === 'Request' && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Book(s) Needed
-                  </label>
-                  <input
-                    type="text"
-                    value={postForm.bookNeeded}
-                    onChange={(e) => setPostForm({ ...postForm, bookNeeded: e.target.value })}
-                    className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none"
-                    placeholder="e.g., Python Programming, The Alchemist"
-                  />
-                </div>
-              )}
+  {postForm.type === 'Request' && (
+    <div>
+      <label className="block text-sm font-medium text-gray-900 mb-2">
+        Book(s) Needed
+      </label>
+      <input
+        type="text"
+        value={postForm.bookNeeded}
+        onChange={(e) => setPostForm({ ...postForm, bookNeeded: e.target.value })}
+        className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none text-gray-900 placeholder-gray-400"
+        placeholder="e.g., Python Programming, The Alchemist"
+      />
+    </div>
+  )}
 
               <div className="flex gap-4 pt-4">
                 <Button

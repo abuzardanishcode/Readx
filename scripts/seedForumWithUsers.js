@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 
 // Update this with your MongoDB URI
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/readx';
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://mohammadabuzar114_db_user:fLx6Yug8YcwhmIm5@cluster0.dh9awsv.mongodb.net/?appName=Cluster0';
 
 // Forum Post Schema (inline for seeding)
 const CommentSchema = new mongoose.Schema(
@@ -101,11 +101,11 @@ const UserSchema = new mongoose.Schema({
 
 // Your actual user IDs
 const USER_IDS = [
-  '6914c7562dccd6d5f7aabac2', // test Danish
-  '6914ca2f2dccd6d5f7aabaca', // saif ali
-  '6914da7702dbb2879544a2e6', // Mohammad Abuzar
-  '6915af5b09c84cac52fc35b7', // Mohammad Abuzar (Google)
-  '6915ebf356f6010086d214e0'  // MOHAMMAD ABUZAR
+  '69e45c6e9ef73789e8d56bd9', // test Danish
+  '69e45c6e9ef73789e8d56bda', // saif ali
+  '69e45c6e9ef73789e8d56bdb', // Mohammad Abuzar
+  '69e45c6e9ef73789e8d56bdc', // Mohammad Abuzar (Google)
+  '69e45c6e9ef73789e8d56bdd'  // MOHAMMAD ABUZAR
 ];
 
 const FORUM_POSTS = [

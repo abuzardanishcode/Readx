@@ -15,7 +15,7 @@ export default function ChatPage({ params }) {
   const { data: session } = useSession();
   const router = useRouter();
   const { socket, isConnected } = useSocket();
-  
+
   const [conversationId, setConversationId] = useState(null);
   const [conversation, setConversation] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -28,7 +28,10 @@ export default function ChatPage({ params }) {
   const [deletingMessageId, setDeletingMessageId] = useState(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [messageToDelete, setMessageToDelete] = useState(null);
+  const [shouldAutoScroll, setShouldAutoScroll] = useState(true);
+
   const messagesEndRef = useRef(null);
+  const messagesContainerRef = useRef(null);
   const typingTimeoutRef = useRef(null);
 
   // Extract conversation ID from params
@@ -66,7 +69,7 @@ export default function ChatPage({ params }) {
         }
         return [...prev, message];
       });
-      
+
       // Play notification sound
       if (typeof Audio !== 'undefined') {
         const audio = new Audio('/notification.mp3');
@@ -82,7 +85,7 @@ export default function ChatPage({ params }) {
         console.log(`Removed message ${data.messageId}. Messages before: ${prev.length}, after: ${filtered.length}`);
         return filtered;
       });
-      
+
       // Show toast notification if not the deleting user
       if (deletingMessageId !== data.messageId) {
         toast('Message was deleted', { icon: '🗑️' });
@@ -123,13 +126,47 @@ export default function ChatPage({ params }) {
     };
   }, [socket, conversation, session, deletingMessageId]);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  // Check if user is near bottom (within 100px)
+  const checkIfNearBottom = () => {
+    if (!messagesContainerRef.current) return true;
+
+    const { scrollTop, scrollHeight, clientHeight } = messagesContainerRef.current;
+    const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
+    return distanceFromBottom < 100;
   };
 
+  // Handle scroll events to track user's scroll position
+  const handleScroll = () => {
+    setShouldAutoScroll(checkIfNearBottom());
+  };
+
+  // Modified scroll to bottom - only if auto-scroll is enabled
+  const scrollToBottom = () => {
+    if (shouldAutoScroll) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  // Auto-scroll only when appropriate
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, otherUserTyping]);
+    if (messages.length === 0) return;
+
+    const lastMessage = messages[messages.length - 1];
+    const isMyMessage = session && 
+      lastMessage.sender._id.toString() === session.user.id.toString();
+
+    // Always scroll when sending own message, otherwise only if near bottom
+    if (isMyMessage || shouldAutoScroll) {
+      scrollToBottom();
+    }
+  }, [messages, shouldAutoScroll]);
+
+  // Don't auto-scroll on typing indicator - only if already at bottom
+  useEffect(() => {
+    if (otherUserTyping && shouldAutoScroll) {
+      scrollToBottom();
+    }
+  }, [otherUserTyping]);
 
   const initializeConversation = async () => {
     try {
@@ -208,10 +245,10 @@ export default function ChatPage({ params }) {
 
       if (data.success) {
         console.log('Message deleted successfully from server');
-        
+
         // Remove message from local state immediately
         setMessages((prev) => prev.filter(msg => msg._id !== messageId));
-        
+
         // Emit socket event to other users
         if (socket) {
           console.log('Emitting delete_message event via socket');
@@ -261,7 +298,7 @@ export default function ChatPage({ params }) {
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
-    
+
     if (!newMessage.trim() || sending || !socket) return;
 
     const messageText = newMessage.trim();
@@ -287,7 +324,7 @@ export default function ChatPage({ params }) {
       if (data.success) {
         // Add message to local state
         setMessages([...messages, data.message]);
-        
+
         // Emit socket event to other users
         socket.emit('send_message', {
           conversationId: conversation._id,
@@ -388,7 +425,7 @@ export default function ChatPage({ params }) {
                       </svg>
                     </button>
                   </Link>
-                  
+
                   <div className="relative">
                     <img 
                       src={otherUser.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(otherUser.name)}&background=random`}
@@ -438,8 +475,12 @@ export default function ChatPage({ params }) {
                 </div>
               )}
 
-              {/* Messages Container */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50">
+              {/* Messages Container - Added ref and onScroll handler */}
+              <div 
+                ref={messagesContainerRef}
+                onScroll={handleScroll}
+                className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50"
+              >
                 {messages.length === 0 ? (
                   <div className="text-center py-12">
                     <div className="text-6xl mb-4">💬</div>
@@ -459,7 +500,7 @@ export default function ChatPage({ params }) {
                             <Badge variant="default" size="sm">{formatDate(message.createdAt)}</Badge>
                           </div>
                         )}
-                        
+
                         <div 
                           className={`flex ${isMe ? 'justify-end' : 'justify-start'} group`}
                           onMouseEnter={() => setHoveredMessageId(message._id)}
@@ -480,7 +521,7 @@ export default function ChatPage({ params }) {
                                 {formatTime(message.createdAt)}
                                 {isMe && message.read && ' · Read'}
                               </p>
-                              
+
                               {/* Delete Button - Only show for own messages */}
                               {isMe && hoveredMessageId === message._id && (
                                 <button

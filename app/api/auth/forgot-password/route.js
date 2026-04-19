@@ -2,6 +2,7 @@ import dbConnect from '@/lib/db';
 import User from '@/models/User';
 import crypto from 'crypto';
 import { z } from 'zod';
+import { sendPasswordResetEmail } from '@/lib/email';
 
 const forgotPasswordSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -27,7 +28,6 @@ export async function POST(req) {
     await dbConnect();
     console.log('DB connected');
 
-    // Find user by email
     const user = await User.findOne({ email: parsed.data.email });
     
     if (!user) {
@@ -47,33 +47,49 @@ export async function POST(req) {
     const resetToken = crypto.randomBytes(32).toString('hex');
     const hashedToken = crypto.createHash('sha256').update(resetToken).digest('hex');
     
-    console.log('Reset token generated');
-    console.log('Plain token (for URL):', resetToken);
-    console.log('Hashed token (stored in DB):', hashedToken);
+    console.log('🔑 Plain token (sent in email):', resetToken);
+    console.log('🔒 Hashed token (saved to DB):', hashedToken);
+    console.log('📏 Plain token length:', resetToken.length);
+    console.log('📏 Hashed token length:', hashedToken.length);
 
     // Save token and expiry (1 hour)
     user.resetPasswordToken = hashedToken;
-    user.resetPasswordExpires = new Date(Date.now() + 3600000); // 1 hour
+    user.resetPasswordExpires = new Date(Date.now() + 3600000);
     await user.save();
     
-    console.log('Token saved to DB. Expires at:', user.resetPasswordExpires);
+    console.log('✅ Token saved to DB. Expires at:', user.resetPasswordExpires);
+    
+    // Verify the save worked
+    const verifyUser = await User.findById(user._id);
+    console.log('🔍 Verified DB token:', verifyUser.resetPasswordToken);
+    console.log('🔍 Token matches:', verifyUser.resetPasswordToken === hashedToken);
 
     // Create reset URL
     const resetUrl = `${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}`;
 
-    console.log('\n📧 PASSWORD RESET EMAIL (COPY THIS LINK) 📧');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.log('To:', user.email);
-    console.log('Reset URL:', resetUrl);
-    console.log('Token expires in 1 hour');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    console.log('📧 Reset URL:', resetUrl);
+
+    // Send email via Gmail SMTP
+    try {
+      await sendPasswordResetEmail(user.email, resetUrl);
+      console.log('✅ Password reset email sent successfully to:', user.email);
+    } catch (emailError) {
+      console.error('❌ Failed to send email:', emailError);
+      return new Response(
+        JSON.stringify({ 
+          error: 'Failed to send reset email. Please try again later.',
+          success: false
+        }),
+        { status: 500, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    console.log('==============================\n');
 
     return new Response(
       JSON.stringify({ 
-        message: 'If an account exists with this email, a password reset link has been sent.',
-        success: true,
-        // IMPORTANT: Remove this in production - only for development
-        devResetUrl: process.env.NODE_ENV === 'development' ? resetUrl : undefined
+        message: 'Password reset link has been sent to your email.',
+        success: true
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
